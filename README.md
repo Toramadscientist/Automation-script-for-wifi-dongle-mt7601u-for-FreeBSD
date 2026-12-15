@@ -2,11 +2,11 @@
 > Automated script to get MediaTek MT7601U Wi-Fi adapters working seamlessly on FreeBSD
 
 ## Problem
-I needed to set up a wireless network connection on a FreeBSD box using an affordable USB Wi-Fi dongle powered by the MediaTek MT7601U chipset. While FreeBSD actually supports this hardware out of the box through the `rtwn_usb` driver, getting it to work properly is far from straightforward for most users.
+I needed to set up a wireless network connection on a FreeBSD box using an affordable USB Wi-Fi dongle powered by the MediaTek MT7601U chipset. While FreeBSD supports this hardware through the `mtw(4)` driver (`if_mtw`) and `wifi-firmware-mt7601u-kmod`, getting it to work properly is far from straightforward for most users.
 
 The main issues preventing a plug-and-play experience on FreeBSD are:
 
-* The required kernel modules (`if_rtwn_usb`) and firmware binaries (`rtwn_mt7601u_fw`) are not loaded by default at boot.
+* The required kernel module (`if_mtw`) and firmware package (`wifi-firmware-mt7601u-kmod`) are not loaded/installed by default.
 * The system requires manual editing of multiple system configuration files (`/boot/loader.conf`, `/etc/rc.conf`, and `/etc/wpa_supplicant.conf`) just to create the `wlan0` interface and associate with an Access Point.
 * Network configuration on FreeBSD can be error-prone if done manually, especially when setting up WPA/WPA2 authentication and DHCP sequentially.
 
@@ -15,9 +15,9 @@ This repository provides a shell script that automates the entire driver loading
 
 Here is a breakdown of what the fix does:
 
-* Automatically loads the `if_rtwn_usb` driver and `rtwn_mt7601u_fw` firmware into the running kernel.
-* Appends required module loading directives to `/boot/loader.conf` to ensure persistence across reboots.
-* Configures `/etc/rc.conf` to automatically create the `wlan0` interface tied to `rtwn0` and enable DHCP.
+* Automatically loads the `if_mtw` driver into the running kernel and installs `wifi-firmware-mt7601u-kmod`.
+* Appends required module loading directives to `/boot/loader.conf` and `kld_list` to ensure persistence across reboots.
+* Configures `/etc/rc.conf` to automatically create the `wlan0` interface tied to `mtw0` and enable DHCP.
 * Interactively prompts for the Wi-Fi SSID and passphrase, then generates a proper `/etc/wpa_supplicant.conf` file.
 * Restarts the FreeBSD `netif` and `routing` services so you get connected immediately without needing a reboot.
 
@@ -34,7 +34,7 @@ These instructions were tested on FreeBSD 15.x.
 2. Clone this repository:
 
    ```
-   git https://github.com/Toramadscientist/Automation-script-for-wifi-dongle-mt7601u-for-FreeBSD.git
+   git clone https://github.com/Toramadscientist/Automation-script-for-wifi-dongle-mt7601u-for-FreeBSD.git
    ```
 3. Change to the repository directory:
 

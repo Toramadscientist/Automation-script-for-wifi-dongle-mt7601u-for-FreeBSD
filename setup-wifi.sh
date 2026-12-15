@@ -25,29 +25,27 @@ echo "================================================="
 echo "  Auto Script Setup Wi-Fi MT7601U (FreeBSD)"
 echo "================================================="
 
-if confirm "1. Do you want to install packages/firmware from $FIRMWARE_DIR?"; then
-    if [ -d "$FIRMWARE_DIR" ]; then
-        echo "[i] Loading drivers..."
-        kldload if_run 2>/dev/null
-        kldload mt7601ufw 2>/dev/null
-        sysrc kld_list+=" if_run mt7601ufw" >/dev/null
+if confirm "1. Do you want to load driver and install packages/firmware?"; then
+    echo "[i] Loading driver (if_mtw)..."
+    if ! kldstat -q -n if_mtw 2>/dev/null; then
+        kldload if_mtw
+    fi
+    if ! sysrc -n kld_list 2>/dev/null | grep -qw "if_mtw"; then
+        sysrc kld_list+=" if_mtw" >/dev/null
+    fi
 
+    if confirm "    Install online 'pkg install wpa_supplicant wifi-firmware-mt7601u-kmod' (recommended)?"; then
+        pkg update && pkg install -y wpa_supplicant wifi-firmware-mt7601u-kmod
+    elif [ -d "$FIRMWARE_DIR" ]; then
         LOCAL_PKG=$(ls "$FIRMWARE_DIR"/*.pkg 2>/dev/null)
-        if [ -n "$LOCAL_PKG" ]; then
-            if confirm "    Install packages via 'pkg add'?"; then
-                for pkg in "$FIRMWARE_DIR"/*.pkg; do
-                    echo "[+] Installing $pkg ..."
-                    pkg add "$pkg" || pkg install -y "$pkg"
-                done
-            fi
-        else
-            echo "[!] No .pkg files found in $FIRMWARE_DIR."
-            if confirm "    Install online 'pkg install wpa_supplicant' & firmware?"; then
-                pkg update && pkg install -y wpa_supplicant wifi-firmware-mt7601u-kmod
-            fi
+        if [ -n "$LOCAL_PKG" ] && confirm "    Install local packages via 'pkg add'?"; then
+            for pkg in "$FIRMWARE_DIR"/*.pkg; do
+                echo "[+] Installing $pkg ..."
+                pkg add "$pkg"
+            done
         fi
     else
-        echo "[!] Directory $FIRMWARE_DIR does not exist."
+        echo "[!] Directory $FIRMWARE_DIR does not exist for local packages."
     fi
 else
     echo "[->] Skipping package installation."
@@ -57,30 +55,44 @@ echo ""
 
 if confirm "2. Do you want to create/update /etc/wpa_supplicant.conf?"; then
     printf "Enter Wi-Fi SSID: "; read -r WIFI_SSID
-    printf "Enter Wi-Fi Password: "; read -r WIFI_PASS
-    if [ -n "$WIFI_SSID" ] && [ -n "$WIFI_PASS" ]; then
+    printf "Enter Wi-Fi Password: "
+    stty -echo
+    read -r WIFI_PASS
+    stty echo
+    printf "\n"
+    if [ -z "$WIFI_SSID" ] || [ -z "$WIFI_PASS" ]; then
+        echo "[!] SSID/PASS empty, cancelled."
+    elif [ "${#WIFI_PASS}" -lt 8 ] || [ "${#WIFI_PASS}" -gt 63 ]; then
+        echo "[!] Passphrase must be 8-63 characters (got ${#WIFI_PASS}), cancelled."
+    else
         [ -f /etc/wpa_supplicant.conf ] && cp /etc/wpa_supplicant.conf /etc/wpa_supplicant.conf.bak
         cat <<EOF > /etc/wpa_supplicant.conf
 ctrl_interface=/var/run/wpa_supplicant
 eapol_version=2
 ap_scan=1
+EOF
+        if command -v wpa_passphrase >/dev/null 2>&1; then
+            wpa_passphrase "$WIFI_SSID" "$WIFI_PASS" >> /etc/wpa_supplicant.conf
+        else
+            ESC_SSID=$(printf '%s' "$WIFI_SSID" | sed 's/\\/\\\\/g; s/"/\\"/g')
+            ESC_PASS=$(printf '%s' "$WIFI_PASS" | sed 's/\\/\\\\/g; s/"/\\"/g')
+            cat <<EOF >> /etc/wpa_supplicant.conf
 network={
-    ssid="$WIFI_SSID"
-    psk="$WIFI_PASS"
+    ssid="$ESC_SSID"
+    psk="$ESC_PASS"
 }
 EOF
+        fi
         chmod 600 /etc/wpa_supplicant.conf
         echo "[+] wpa_supplicant.conf created."
-    else
-        echo "[!] SSID/PASS empty, cancelled."
     fi
 fi
 
 echo ""
 
 if confirm "3. Do you want to add interface to /etc/rc.conf?"; then
-    DETECTED_IF=$(dmesg | grep -E "run[0-9]|mtw[0-9]" | tail -1 | grep -oE "(run|mtw)[0-9]" | head -1)
-    [ -z "$DETECTED_IF" ] && DETECTED_IF="run0"
+    DETECTED_IF=$(dmesg | grep -oE "mtw[0-9]+" | tail -1)
+    [ -z "$DETECTED_IF" ] && DETECTED_IF="mtw0"
     
     printf "Enter driver interface name (detected: %s): " "$DETECTED_IF"
     read -r INPUT_IF
@@ -99,7 +111,7 @@ fi
 
 echo ""
 
-if confirm "4. Restart network and connect now?"; then
+if confirm "4. Restart network and connect now? (Do NOT run over SSH)"; then
     service netif restart
     service routing restart
     sleep 2

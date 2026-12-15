@@ -56,9 +56,11 @@ echo ""
 if confirm "2. Do you want to create/update /etc/wpa_supplicant.conf?"; then
     printf "Enter Wi-Fi SSID: "; read -r WIFI_SSID
     printf "Enter Wi-Fi Password: "
+    trap 'stty echo; exit 1' INT TERM
     stty -echo
     read -r WIFI_PASS
     stty echo
+    trap - INT TERM
     printf "\n"
     if [ -z "$WIFI_SSID" ] || [ -z "$WIFI_PASS" ]; then
         echo "[!] SSID/PASS empty, cancelled."
@@ -91,7 +93,8 @@ fi
 echo ""
 
 if confirm "3. Do you want to add interface to /etc/rc.conf?"; then
-    DETECTED_IF=$(dmesg | grep -oE "mtw[0-9]+" | tail -1)
+    DETECTED_IF=$(sysctl -n net.wlan.devices 2>/dev/null | grep -oE "mtw[0-9]+" | head -1)
+    [ -z "$DETECTED_IF" ] && DETECTED_IF=$(dmesg | grep -oE "mtw[0-9]+" | tail -1)
     [ -z "$DETECTED_IF" ] && DETECTED_IF="mtw0"
     
     printf "Enter driver interface name (detected: %s): " "$DETECTED_IF"
@@ -101,8 +104,9 @@ if confirm "3. Do you want to add interface to /etc/rc.conf?"; then
     ifconfig wlan0 destroy 2>/dev/null
     ifconfig wlan0 create wlandev "$DRIVER_IF" 2>/dev/null && echo "[+] wlan0 created from $DRIVER_IF" || echo "[!] Failed create wlan0, try replugging ur usb wifi or check dmesg"
 
-    sysrc -f /boot/loader.conf if_mtw_load="YES"
-    echo "[+] /boot/loader.conf updated."
+    if ! sysrc -n kld_list 2>/dev/null | grep -qw "if_mtw"; then
+        sysrc kld_list+=" if_mtw" >/dev/null
+    fi
     sysrc wlans_${DRIVER_IF}="wlan0"
     sysrc ifconfig_wlan0="WPA DHCP"
     sysrc wpa_supplicant_enable="YES"
@@ -116,7 +120,7 @@ if confirm "4. Restart network and connect now? (Do NOT run over SSH)"; then
     service routing restart
     sleep 2
     ifconfig wlan0
-    echo "[+] Done! Cek koneksi dengan ping 8.8.8.8"
+    echo "[+] Done! Check connection with: ping 8.8.8.8"
 else
     echo "[->] Skipping. Reboot needed."
 fi

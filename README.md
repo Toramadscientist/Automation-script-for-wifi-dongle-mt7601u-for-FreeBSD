@@ -16,7 +16,7 @@ This repository provides a shell script that automates the entire driver loading
 Here is a breakdown of what the fix does:
 
 * Automatically loads the `if_mtw` driver into the running kernel and installs `wifi-firmware-mt7601u-kmod`.
-* Appends required module loading directives to `/boot/loader.conf` and `kld_list` to ensure persistence across reboots.
+* Appends `if_mtw` to `kld_list` in `/etc/rc.conf` to ensure persistence across reboots.
 * Configures `/etc/rc.conf` to automatically create the `wlan0` interface tied to `mtw0` and enable DHCP.
 * Interactively prompts for the Wi-Fi SSID and passphrase, then generates a proper `/etc/wpa_supplicant.conf` file.
 * Restarts the FreeBSD `netif` and `routing` services so you get connected immediately without needing a reboot.
@@ -51,7 +51,7 @@ These instructions were tested on FreeBSD 15.x.
    ```
    ./setup-wifi.sh
    ```
-6. Follow the on-screen prompts to scan for nearby networks, enter your Wi-Fi SSID, and input your WPA password.
+6. Follow the on-screen prompts to enter your Wi-Fi SSID and WPA password.
 
 7. Verify that your interface is active and has received an IP address:
 
@@ -59,4 +59,4 @@ These instructions were tested on FreeBSD 15.x.
    ifconfig wlan0
    ping -c 10 1.1.1.1
    ```
-8. If After rebooting your wlan0 gone try replugging the USB wifi
+8. If after rebooting `wlan0` is missing, try replugging the USB Wi-Fi dongle.

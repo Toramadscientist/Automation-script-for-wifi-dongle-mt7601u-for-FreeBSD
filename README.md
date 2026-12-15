@@ -24,7 +24,7 @@ Here is a breakdown of what the fix does:
 ## Installation
 **WARNING** - *This script modifies core system configuration files (`loader.conf`, `rc.conf`, `wpa_supplicant.conf`). Make sure your Wi-Fi dongle is plugged in before proceeding, and ensure you have root access.*
 
-These instructions were tested on FreeBSD 15.x.
+These instructions were tested on FreeBSD 15.x. The offline package in `firmware/` (`wifi-firmware-mt7601u-kmod.pkg`) is built for **FreeBSD 15.1**.
 
 1. Install `git` if you haven't already (or use `fetch` to download the raw script):
 
